@@ -49,24 +49,28 @@ file(GLOB GGML_CPU_SOURCES
     "${LLAMA_ROOT}/ggml/src/ggml-cpu/*.c"
 )
 
-# 4. ARCHITECTURE SPECIFIC SOURCES
-# Android builds multiple versions (ABIs). We must conditionally include source files.
+# 3.1 SPEED FIX: Include Math Accelerator (sgemm)
+# This file contains the AVX/NEON matrix multiplication logic.
+file(GLOB GGML_LLAMAFILE_SOURCES
+    "${LLAMA_ROOT}/ggml/src/ggml-cpu/llamafile/*.cpp"
+    "${LLAMA_ROOT}/ggml/src/ggml-cpu/llamafile/*.c"
+)
+list(APPEND GGML_CPU_SOURCES ${GGML_LLAMAFILE_SOURCES})
 
+# 4. ARCHITECTURE SPECIFIC
 if(${ANDROID_ABI} MATCHES "^arm")
-    # Case: arm64-v8a, armeabi-v7a
-    message(STATUS "Building for ARM: ${ANDROID_ABI}")
+    message(STATUS "Building for ARM64: ${ANDROID_ABI}")
     file(GLOB GGML_ARCH_SOURCES
         "${LLAMA_ROOT}/ggml/src/ggml-cpu/arch/arm/*.cpp"
         "${LLAMA_ROOT}/ggml/src/ggml-cpu/arch/arm/*.c"
     )
 elseif(${ANDROID_ABI} MATCHES "^x86")
-    # Case: x86, x86_64 (Emulators)
-    message(STATUS "Building for X86: ${ANDROID_ABI}")
+    message(STATUS "Building for X86_64: ${ANDROID_ABI}")
     file(GLOB GGML_ARCH_SOURCES
         "${LLAMA_ROOT}/ggml/src/ggml-cpu/arch/x86/*.cpp"
         "${LLAMA_ROOT}/ggml/src/ggml-cpu/arch/x86/*.c"
     )
-    # x86 needs AVX flags to compile the optimized code correctly
+    # EMULATOR SPEED FIX: Force AVX2 instructions
     if(${ANDROID_ABI} STREQUAL "x86_64")
         add_compile_options(-mavx -mavx2 -mfma -mf16c -msse3)
     endif()

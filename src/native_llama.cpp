@@ -68,6 +68,7 @@ void generate_text(const char* prompt, const char* stop_word, TokenCallback call
 
     LOGD("Entering Bare Metal Loop...");
 
+    // --- THIS IS THE LOOP ---
     for (int i = 0; i < max_tokens; i++) {
         float* logits = llama_get_logits_ith(ctx, batch.n_tokens - 1);
 
@@ -88,10 +89,16 @@ void generate_text(const char* prompt, const char* stop_word, TokenCallback call
 
         char buf[256];
         int n = llama_token_to_piece(vocab, best_token_id, buf, sizeof(buf), 0, true);
-        if (n < 0) n = 0; // Safety
+        if (n < 0) n = 0; 
         std::string piece(buf, n);
 
-        if (piece.find(stop_word) != std::string::npos) break;
+        // --- LOGGING ADDED HERE ---
+        LOGD("Generated: '%s'", piece.c_str());
+
+        if (piece.find(stop_word) != std::string::npos) {
+            LOGD("Hit Stop Word. Stopping.");
+            break;
+        }
 
         callback(piece.c_str());
 

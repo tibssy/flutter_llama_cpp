@@ -9,26 +9,25 @@ import 'package:flutter_llama_cpp/flutter_llama_cpp.dart';
 // ==========================================
 
 // --- OPTION A: TinyLlama (Current) ---
-// const modelUrl =
-//     'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf?download=true';
-// const modelFileName = 'tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf';
-// const stopToken = "</s>";
+const modelUrl =
+    'https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf?download=true';
+const modelFileName = 'tinyllama-1.1b-chat-v1.0.Q4_K_M.gguf';
+const stopToken = "</s>";
 
-// // Format function for TinyLlama
-// String formatPrompt(String system, String user) {
-//   return "<|system|>\n$system</s>\n<|user|>\n$user</s>\n<|assistant|>";
-// }
+// Format function for TinyLlama
+String formatPrompt(String system, String user) {
+  return "<|system|>\n$system</s>\n<|user|>\n$user</s>\n<|assistant|>";
+}
 
 // --- OPTION B: Gemma (Uncomment to use) ---
-const modelUrl =
-    'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf?download=true';
-const modelFileName = 'gemma-3-1b-it-Q4_K_M.gguf';
-const stopToken = "<end_of_turn>";
-
-String formatPrompt(String system, String user) {
-  // Gemma puts system instructions inside the first user turn usually
-  return "<start_of_turn>user\n$system\n\n$user<end_of_turn>\n<start_of_turn>model\n";
-}
+// const modelUrl = 'https://huggingface.co/unsloth/gemma-3-1b-it-GGUF/resolve/main/gemma-3-1b-it-Q4_K_M.gguf?download=true';
+// const modelFileName = 'gemma-3-1b-it-Q4_K_M.gguf';
+// const stopToken = "<end_of_turn>";
+//
+// String formatPrompt(String system, String user) {
+//   // Gemma puts system instructions inside the first user turn usually
+//   return "<start_of_turn>user\n$system\n\n$user<end_of_turn>\n<start_of_turn>model\n";
+// }
 
 // ==========================================
 

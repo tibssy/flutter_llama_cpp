@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
-import 'package:flutter/foundation.dart'; // Required for compute
+import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 
 // --- C Type Definitions ---
@@ -23,15 +23,15 @@ typedef GenerateTextDart =
       Pointer<NativeFunction<TokenCallbackC>> callback,
     );
 
-// --- BACKGROUND TASK (Top Level) ---
-// This runs in a separate thread.
-// It receives ONLY primitive data (Strings and Ints).
-void _generateTask(Map<String, dynamic> args) {
-  final String prompt = args['prompt'];
-  final String stopWord = args['stopWord'];
-  final int callbackAddr = args['address'];
+// --- BACKGROUND ISOLATE ENTRY POINT ---
+// This function runs in the new thread.
+void _isolateEntry(List<dynamic> args) {
+  final String prompt = args[0];
+  final String stopWord = args[1];
+  final int callbackAddr = args[2];
+  final SendPort exitPort = args[3]; // To signal we are done
 
-  // 1. Load Library
+  // 1. Load Library (Must be re-opened in the new thread)
   final lib = Platform.isAndroid
       ? DynamicLibrary.open('libnative_llama.so')
       : DynamicLibrary.process();
@@ -40,21 +40,23 @@ void _generateTask(Map<String, dynamic> args) {
     'generate_text',
   );
 
-  // 2. Convert to C Pointers
+  // 2. Prepare C Pointers
   final cPrompt = prompt.toNativeUtf8();
   final cStop = stopWord.toNativeUtf8();
 
-  // 3. Reconstruct Callback from Integer Address
+  // 3. Reconstruct the callback pointer
   final cCallback = Pointer<NativeFunction<TokenCallbackC>>.fromAddress(
     callbackAddr,
   );
 
   try {
-    // 4. Block and Run C++ Loop
+    // 4. Run the C++ Loop (Blocking)
     generateFunc(cPrompt, cStop, cCallback);
   } finally {
     malloc.free(cPrompt);
     malloc.free(cStop);
+    // Tell the main thread we are finished
+    exitPort.send("DONE");
   }
 }
 
@@ -82,8 +84,10 @@ class FlutterLlamaCpp {
 
   Stream<String> generate(String prompt, String stopWord) {
     final controller = StreamController<String>();
+    final ReceivePort exitPort =
+        ReceivePort(); // Listen for when isolate is done
 
-    // 1. Create Listener on Main Thread
+    // 1. Create the C-callable listener on the MAIN thread
     final callback = NativeCallable<TokenCallbackC>.listener((
       Pointer<Utf8> text,
     ) {
@@ -91,29 +95,23 @@ class FlutterLlamaCpp {
       controller.add(token);
     });
 
-    // 2. Get the memory address of the listener (Just an Integer)
-    final int callbackAddr = callback.nativeFunction.address;
+    // 2. Spawn the background thread
+    // We pass ONLY primitives: Strings, Int, and one SendPort.
+    Isolate.spawn(_isolateEntry, [
+      prompt,
+      stopWord,
+      callback.nativeFunction.address,
+      exitPort.sendPort,
+    ]);
 
-    // 3. Prepare Arguments (Primitives only!)
-    final args = {
-      'prompt': prompt,
-      'stopWord': stopWord,
-      'address': callbackAddr,
-    };
-
-    // 4. Spawn Background Thread using compute
-    // compute ensures strict isolation of arguments.
-    compute(_generateTask, args)
-        .then((_) {
-          // Finished
-          controller.close();
-          callback.close();
-        })
-        .catchError((e) {
-          // Error
-          controller.addError(e);
-          callback.close();
-        });
+    // 3. Listen for completion
+    exitPort.listen((message) {
+      if (message == "DONE") {
+        controller.close();
+        callback.close();
+        exitPort.close();
+      }
+    });
 
     return controller.stream;
   }
